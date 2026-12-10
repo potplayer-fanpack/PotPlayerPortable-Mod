@@ -2,70 +2,90 @@
 PotPlayer verzióelőzmények
 
 ----------------------------------------------------------
+[261203]
+----------------------------------------------------------
+* A DXVA mostantól alapértelmezetten engedélyezve van
+* GPU képkockaduplázó hozzáadva (FSR3, NVIDIA VFG és RIFE támogatás)
+
++ Franky megjelenítő hozzáadva
+  (https://github.com/mryx007/FrankyRenderer)
++ 16 bites opció hozzáadva a videókimeneti puffer formátumához
++ Interpoláció erőssége és jelenetváltás-érzékelés beállításai hozzáadva a CPU képkockaduplázóhoz
++ Cél képkockasebesség (monitor frissítési gyakoriságához igazítás) és használati feltétel beállításai hozzáadva a képkockaduplázóhoz
++ Metaadat-csúcsérték alapú (BT.2390) HDR tónusleképezés hozzáadva
++ FTPS protokoll támogatása hozzáadva
+
+- A D3D11 VSR most már 10 bites kimenettel is működik
+- Javítva a HLG videók körülbelül 10%-kal túl sötét megjelenítése
+- Javítva a képkockaléptetés nem megfelelő működése a beépített megjelenítőkkel
+- Javítva a rendellenes működés az NVIDIA Smooth Motion használatakor
+- Fejlesztve a valós idejű feliratgenerálás
+
+----------------------------------------------------------
 [261021]
 ----------------------------------------------------------
-* Megváltoztak az alapértelmezett renderelők (D3D11 a videóhoz, WASAPI a hanghoz)
+* Megváltoztak az alapértelmezett megjelenítők (D3D11 a videóhoz, WASAPI a hanghoz)
 
 + MPEG4 DXVA támogatás hozzáadva
-+ HLS/DASH lejátszása helyi fájlokból
-+ Beállíthatóvá vált a lejátszási lista keresési módja
-+ 180°-os videók lejátszása hozzáadva
++ Helyi fájlokból származó HLS/DASH streamek lejátszásának támogatása hozzáadva
++ A lejátszási lista keresési módszerének testreszabhatósága hozzáadva
++ 180°-os videók lejátszásának támogatása hozzáadva
 + ReplayGain támogatás hozzáadva
 
-- Javítva a lassú WebP-kódolás
-- Javítva egy hiba, amely miatt egyes MPEG TS fájlokat nem lehetett lejátszani
-- Javult a képkocka-duplázás képminősége
-- Javítva egy hiba, amely egyes MP4 fájlok lejátszásakor jelentkezett
+- Javítva a lassú WebP-kódolási sebesség
+- Javítva egy hiba, amely miatt egyes MPEG TS fájlok nem voltak lejátszhatók
+- Javítva a képminőség a képkockasebesség duplázásakor
+- Javítva egy hiba bizonyos MP4 fájlok lejátszásakor
 
 ----------------------------------------------------------
 [260819]
 ----------------------------------------------------------
-* ARM64 Build Released
+* ARM64-verzió megjelent
   https://t1.kakaocdn.net/potplayer/PotPlayer/Version/Latest/PotPlayerSetupARM64.exe
 
-+ Added the ability to individually configure actions for the left and right areas upon double-clicking
-+ Added the ability for users to set the address of the broadcast list
-+ Added the ability to sort playlists based on media release date
++ Hozzáadva a lehetőség a bal és a jobb területhez tartozó műveletek egyedi konfigurálására dupla kattintáskor
++ Hozzáadva a lehetőség a felhasználók számára a közvetítési lista címének beállítására
++ Hozzáadva a lehetőség a lejátszási listák rendezésére a média megjelenési dátuma alapján
 
-- Fixed an issue where playing very high-resolution videos would fail
-- Fixed an issue where the built-in audio renderer was out of sync in certain situations
-- Modified to allow display of color emojis in subtitles
-- Modified the playlist search function to operate as a filter.
+- Javítva egy hiba, amely miatt a nagyon nagy felbontású videók lejátszása sikertelen volt
+- Javítva egy hiba, amely miatt a beépített hangmegjelenítő bizonyos helyzetekben szinkronhibás volt
+- Módosítva, hogy lehetővé tegye a színes emojik megjelenítését a feliratokban
+- Módosítva a lejátszási lista keresőfunkciója, hogy szűrőként működjön.
 
 ----------------------------------------------------------
 [260622]
 ----------------------------------------------------------
-* Removed Kakao TV
+* A Kakao TV eltávolítva
 
-+ Added pause function when navigating via the navigation bar
++ Szüneteltetés funkció hozzáadva a navigációs sávon keresztüli léptetéshez
 
-- Significantly improved internal stability
-- Fixed an issue where colors appeared strange during RGB24 processing
-- Improved playback for some HTTP streams
-- Improved sync processing for the built-in audio renderer
-- Fixed an issue where certain MP4 files behaved abnormally during playback
+- Jelentősen javult a belső stabilitás
+- Javítva egy hiba, amely miatt a színek furcsán jelentek meg az RGB24-feldolgozás során
+- Javult egyes HTTP-streamek lejátszása
+- Javult a beépített hangmegjelenítő szinkronizálási feldolgozása
+- Javítva egy hiba, amely miatt bizonyos MP4-fájlok rendellenesen viselkedtek lejátszás közben
 
 ----------------------------------------------------------
 [260401]
 ----------------------------------------------------------
-+ Added the ability to output subtitles using libass
-+ Added the ability to handle HLS/Dash playback using built-in modules
++ Hozzáadva a feliratok kimenetének lehetősége a libass használatával
++ Hozzáadva a HLS/Dash lejátszás kezelésének lehetősége beépített modulokkal
 
-- Improved subtitle output speed
-- Improved speed for some video filters
-- Fixed an issue where external audio could not be connected when multiple audio files were present
-- Fixed an issue where certain Unicode characters were displayed incorrectly
-- Fixed an issue where playback always started from the beginning upon completion in the temporary playback queue
+- Javult a feliratok kimeneti sebessége
+- Javult egyes videoszűrők sebessége
+- Javítva egy hiba, amely miatt külső hang nem volt csatlakoztatható több hangfájl jelenlétekor
+- Javítva egy hiba, amely miatt bizonyos Unicode karakterek helytelenül jelentek meg
+- Javítva egy hiba, amely miatt a lejátszás befejezéskor mindig az elejéről indult az ideiglenes lejátszási sorban
 
 ----------------------------------------------------------
 [260114]
 ----------------------------------------------------------
-+ Added APV decoding functionality
++ APV-dekódolási funkció hozzáadva
 
-- Improved subtitle character set handling
-- Fixed an issue where the real-time audio subtitle generation feature would not sync during live streaming playback
-- Fixed an issue where playback would not finish when playing certain MKV files
-- Fixed an issue where playback of certain MP4 files was slow.
+- Javított felirat karakterkészlet-kezelés
+- Javítva egy probléma, amely miatt az élő közvetítés lejátszásakor a valós idejű hangalapú feliratgenerálás nem szinkronizálódott
+- Javítva egy probléma, amely miatt bizonyos MKV fájlok lejátszásakor a lejátszás nem fejeződött be
+- Javítva egy probléma, amely miatt bizonyos MP4 fájlok lejátszása lassú volt.
 
 ----------------------------------------------------------
 [250909]

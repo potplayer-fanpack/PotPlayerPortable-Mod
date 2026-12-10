@@ -225,6 +225,15 @@ array<string> LangTable =
 string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/106.0.0.0 Safari/537.36";
 string RPC_ID = 'MkEWBc';
 
+const uint GooglePaceInterval = 500;
+const uint GoogleBlockCooldown = 10 * 60 * 1000;
+const array<int> GoogleRetryDelays = {1007, 3013, 7019};
+Mutex GoogleRequestMutex;
+bool GooglePaceRequests = false;
+bool GoogleBlocked = false;
+uint GoogleLastRequestTick = 0;
+uint GoogleBlockedTick = 0;
+
 string GetTitle()
 {
 	return "{$CP949=구글 번역$}{$CP950=Google 翻譯$}{$CP0=Google translate$}";
@@ -232,7 +241,7 @@ string GetTitle()
 
 string GetVersion()
 {
-	return "1";
+	return "2";
 }
 
 string GetDesc()
@@ -307,6 +316,161 @@ array<string> split(string str, string delimiter)
 	return parts;
 }
 
+void WaitGoogleRequest(int delay)
+{
+	HostIncTimeOut(delay);
+	HostSleep(delay);
+}
+
+void PaceGoogleRequest()
+{
+	while (true)
+	{
+		int delay;
+		{
+			LockGuard lock(GoogleRequestMutex);
+			uint now = HostGetTickCount();
+			uint elapsed = now - GoogleLastRequestTick;
+			if (!GooglePaceRequests || elapsed >= GooglePaceInterval)
+			{
+				GoogleLastRequestTick = now;
+				return;
+			}
+			delay = int(GooglePaceInterval - elapsed);
+		}
+		WaitGoogleRequest(delay);
+	}
+}
+
+bool IsGoogleBlockPage(int status, string body)
+{
+	if (status != 200 && status != 403 && status != 429) return false;
+	if (status == 200)
+	{
+		body.Trim();
+		if (body.empty() || body.substr(0, 1) != "<") return false;
+	}
+	body.MakeLower();
+	return body.find("<title>sorry") >= 0 || body.find("unusual traffic") >= 0 || body.find("automated queries") >= 0;
+}
+
+bool IsGoogleBlockedRecently()
+{
+	LockGuard lock(GoogleRequestMutex);
+	if (GoogleBlocked && HostGetTickCount() - GoogleBlockedTick >= GoogleBlockCooldown) GoogleBlocked = false;
+	return GoogleBlocked;
+}
+
+int RequestGoogle(const string &in url, string &out body)
+{
+	PaceGoogleRequest();
+	uintptr http = HostOpenHTTP(url, UserAgent);
+	int status = 0;
+	if (http != 0)
+	{
+		status = HostGetStatusHTTP(http);
+		body = HostGetContentHTTP(http);
+		HostCloseHTTP(http);
+	}
+	if (status == 0 || (status >= 300 && status < 400))
+	{
+		// HostOpenHTTP only follows one absolute redirect. The string API follows relative redirects too.
+		PaceGoogleRequest();
+		body = HostUrlGetString(url, UserAgent);
+		status = body.empty() ? 0 : 200;
+	}
+	if (status != 200 || IsGoogleBlockPage(status, body) || body.empty())
+	{
+		LockGuard lock(GoogleRequestMutex);
+		GooglePaceRequests = true;
+	}
+	return status;
+}
+
+string TranslateGoogleFallback(const string &in query)
+{
+	string body;
+	if (RequestGoogle("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&" + query, body) != 200) return "";
+
+	JsonReader Reader;
+	JsonValue root;
+	if (!Reader.parse(body, root) || !root.isArray()) return "";
+
+	string ret;
+	for (int i = 0, len = root.size(); i < len; i++)
+	{
+		JsonValue item = root[i];
+		if (item.isArray() && item.size() > 0) item = item[0];
+		if (!item.isString()) continue;
+		if (!ret.empty()) ret += "\n";
+		ret += item.asString();
+	}
+	return ret;
+}
+
+string TranslateGoogleFree(const string &in query)
+{
+	if (IsGoogleBlockedRecently()) return TranslateGoogleFallback(query);
+
+	string url = "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&" + query;
+	for (uint attempt = 0; ; attempt++)
+	{
+		string body;
+		int status = RequestGoogle(url, body);
+		if (IsGoogleBlockPage(status, body))
+		{
+			{
+				LockGuard lock(GoogleRequestMutex);
+				GoogleBlocked = true;
+				GoogleBlockedTick = HostGetTickCount();
+			}
+			return TranslateGoogleFallback(query);
+		}
+		bool retry = status == 429 || status == 500 || status == 502 || status == 503 || status == 504 ||
+			body.find("<head><title>429 Too Many Requests</title></head>") >= 0;
+		if (!retry) return status == 200 ? JsonParseOld(body) : "";
+		if (attempt >= GoogleRetryDelays.length()) return "";
+		WaitGoogleRequest(GoogleRetryDelays[attempt]);
+	}
+	return "";
+}
+
+string GoogleFreeLang(string lang)
+{
+	string lower = lang;
+	lower.MakeLower();
+	return lower == "pt-br" ? "pt" : lang;
+}
+
+string TranslateGoogleBatch(const string &in text, const string &in src, const string &in dst)
+{
+	string url = "https://translate.google.com/_/TranslateWebserverUi/data/batchexecute?rpcids=" + RPC_ID + "&bl=boq_translate-webserver_20221005.09_p0&soc-app=1&soc-platform=1&soc-device=1&rt=c";
+	string post_data1 = "[[[\"MkEWBc\",\"[[\\\"";
+	string post_data2 = "\\\",\\\"" + src + "\\\",\\\"" + dst + "\\\",true],[null]]\",null,\"generic\"]]]";
+	string enc_text = text;
+	enc_text.replace("\\","\\\\");
+	enc_text.replace("\"","\\\"");
+	enc_text.replace("\\","\\\\");
+	enc_text.replace("\"","\\\"");
+	enc_text.replace("\n","\\\\n");
+	enc_text.replace("\r","\\\\r");
+	enc_text.replace("\t","\\\\t");
+
+	string post_data = "f.req=" + HostUrlEncode(post_data1 + enc_text + post_data2);
+	PaceGoogleRequest();
+	string body = HostUrlGetString(url, UserAgent, "Content-Type: application/x-www-form-urlencoded", post_data);
+	body.replace("\n", "");
+	int start_pos = body.findFirst("[[", 0);
+	int end_pos = body.findLast("]]", -1);
+	if (start_pos >= 0 && end_pos > start_pos)
+	{
+		body = body.substr(start_pos, end_pos - start_pos);
+		end_pos = body.findLast("]]", -1);
+		if (end_pos > 0) return JsonParse_for_openapi(body.substr(0, end_pos + 2));
+	}
+	return "";
+}
+
 string Translate(string Text, string &in SrcLang, string &in DstLang)
 {
 //HostOpenConsole();	// for debug
@@ -335,57 +499,28 @@ string Translate(string Text, string &in SrcLang, string &in DstLang)
 		}	
 	}
 	
-// use open api(for free)
-	string url = "https://translate.google.com/_/TranslateWebserverUi/data/batchexecute?rpcids=" + RPC_ID + "&bl=boq_translate-webserver_20221005.09_p0&soc-app=1&soc-platform=1&soc-device=1&rt=c";
-	string post_data1 = "[[[\"MkEWBc\",\"[[\\\"";
-	string post_data2 = "\\\",\\\"" + SrcLang + "\\\",\\\"" + DstLang + "\\\",true],[null]]\",null,\"generic\"]]]";
-	string enc_text = Text;
-	enc_text.replace("\\","\\\\");
-	enc_text.replace("\"","\\\"");
-	enc_text.replace("\\","\\\\");
-	enc_text.replace("\"","\\\"");
-	enc_text.replace("\n","\\\\n");
-	enc_text.replace("\r","\\\\r");
-	enc_text.replace("\t","\\\\t");
-	
-	string post_data = "f.req=" + HostUrlEncode(post_data1 + enc_text + post_data2);
-	string SendHeader = "Content-Type: application/x-www-form-urlencoded";
-	string text = HostUrlGetString(url, UserAgent, SendHeader, post_data);
-	text.replace("\n","");
-	int start_pos = text.findFirst("[[", 0);
-	int end_pos = text.findLast("]]", -1);
-	if (start_pos >= 0 && end_pos > start_pos)
-	{
-		text = text.substr(start_pos, end_pos - start_pos);
-		end_pos = text.findLast("]]", -1);
-		if (end_pos > 0)
-		{
-			text = text.substr(0, end_pos + 2);
-			string ret = JsonParse_for_openapi(text);
-			if (ret.length() > 0)
-			{
-				if (DstLang == "fa" || DstLang == "ar" || DstLang == "he") ret = UNICODE_RLE + ret;
-				SrcLang = "UTF8";
-				DstLang = "UTF8";
-				return ret;
-			}
-		}
-	}
-	
-//	by old API
-	url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + SrcLang + "&tl=" + DstLang + "&dt=t&q=" + enc;
-	text = HostUrlGetString(url, UserAgent);
-	string ret = JsonParseOld(text);
-	if (ret.length() > 0)
+	string source = GoogleFreeLang(SrcLang);
+	string target = GoogleFreeLang(DstLang);
+	string freeText = Text;
+	freeText.replace("\r", "");
+	freeText.Trim();
+	if (freeText.empty()) return "";
+	string query = "sl=" + source + "&tl=" + target + "&q=" + HostUrlEncode(freeText);
+	bool blocked = IsGoogleBlockedRecently();
+	string ret = blocked ? TranslateGoogleFallback(query) : "";
+	if (ret.empty()) ret = TranslateGoogleBatch(Text, SrcLang, DstLang);
+	if (ret.empty() && !blocked) ret = TranslateGoogleFree(query);
+	if (!ret.empty())
 	{
 		if (DstLang == "fa" || DstLang == "ar" || DstLang == "he") ret = UNICODE_RLE + ret;
 		SrcLang = "UTF8";
 		DstLang = "UTF8";
 		return ret;
-	}	
-	
-// by web page	
-	url = "https://translate.google.com/m?sl=" + SrcLang + "&tl=" + DstLang + "&q=" + enc;
+	}
+
+// by web page
+	string url = "https://translate.google.com/m?sl=" + SrcLang + "&tl=" + DstLang + "&q=" + enc;
+	PaceGoogleRequest();
 	ret = HostUrlGetString(url, UserAgent);
 	string find = "<div class=\"result-container\">";
 	int s = ret.find(find);

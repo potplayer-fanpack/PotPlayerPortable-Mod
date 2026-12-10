@@ -1,6 +1,6 @@
 ﻿/*
 	real time subtitle translate for PotPlayer using papago API
-	https://developers.naver.com/docs/papago/
+	https://api.ncloud-docs.com/docs/ai-naver-papagonmt
 */
 
 // void OnInitialize()
@@ -30,7 +30,7 @@ string GetTitle()
 
 string GetVersion()
 {
-	return "1";
+	return "2";
 }
 
 string GetDesc()
@@ -72,12 +72,20 @@ array<string> GetSrcLangs()
 {
 	array<string> ret;
 
-	ret.insertLast("");
+	ret.insertLast(""); // auto detect
 	ret.insertLast("en");
 	ret.insertLast("ko");
 	ret.insertLast("zh-CN");
 	ret.insertLast("zh-TW");
 	ret.insertLast("ja");
+	ret.insertLast("vi");
+	ret.insertLast("th");
+	ret.insertLast("id");
+	ret.insertLast("fr");
+	ret.insertLast("es");
+	ret.insertLast("ru");
+	ret.insertLast("de");
+	ret.insertLast("it");
 	return ret;
 }
 
@@ -90,6 +98,14 @@ array<string> GetDstLangs()
 	ret.insertLast("zh-CN");
 	ret.insertLast("zh-TW");
 	ret.insertLast("ja");
+	ret.insertLast("vi");
+	ret.insertLast("th");
+	ret.insertLast("id");
+	ret.insertLast("fr");
+	ret.insertLast("es");
+	ret.insertLast("ru");
+	ret.insertLast("de");
+	ret.insertLast("it");
 	return ret;
 }
 
@@ -99,11 +115,13 @@ string Translate(string Text, string &in SrcLang, string &in DstLang)
 	SendHeader += "X-NCP-APIGW-API-KEY: " + client_secret + "\r\n";
 	SendHeader += "Content-Type: application/x-www-form-urlencoded; charset=UTF-8 \r\n";
 	
-	if (SrcLang.length() <= 0) SrcLang = "en";	
+	// no source language: the service detects it
+	if (SrcLang.length() <= 0) SrcLang = "auto";
 	
 	string Post = "source=" + SrcLang + "&target=" + DstLang + "&text=" + HostUrlEncode(Text);
 	string ret = "";
-	uintptr http = HostOpenHTTP("https://naveropenapi.apigw.ntruss.com/nmt/v1/translation", UserAgent, SendHeader, Post);
+	// the service moved here from naveropenapi.apigw.ntruss.com
+	uintptr http = HostOpenHTTP("https://papago.apigw.ntruss.com/nmt/v1/translation", UserAgent, SendHeader, Post);
 	if (http != 0)
 	{
 		string json = HostGetContentHTTP(http);
@@ -139,6 +157,23 @@ string Translate(string Text, string &in SrcLang, string &in DstLang)
 					SrcLang = "UTF8";
 					DstLang = "UTF8";
 					ret = errorMessage.asString();
+				}
+				else
+				{
+					// the gateway's own errors (a wrong Client ID/Secret, no subscription): {"error": {"errorCode": "200", "message": "Authentication Failed", "details": "..."}}
+					JsonValue gatewayError = Root["error"];
+
+					if (gatewayError.isObject())
+					{
+						JsonValue gatewayMessage = gatewayError["message"];
+
+						if (gatewayMessage.isString())
+						{
+							SrcLang = "UTF8";
+							DstLang = "UTF8";
+							ret = gatewayMessage.asString();
+						}
+					}
 				}
 			}
 		}

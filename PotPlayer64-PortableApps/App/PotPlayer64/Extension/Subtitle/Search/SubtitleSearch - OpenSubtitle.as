@@ -50,142 +50,64 @@ uint64 GetHash(string FileName, int64 &out size)
 }
 
 string Token = "";
-string ISDB_URL = "http://www.opensubtitles.org/isdb/";
-string RPC_URL = "http://api.opensubtitles.org/xml-rpc";
+bool AnonymousSession = false;
+string ISDB_URL = "https://www.opensubtitles.org/isdb/";
+string RPC_URL = "https://api.opensubtitles.org/xml-rpc";
 
-array<dictionary> OldSubtitleSearch(string MovieFileName, dictionary MovieMetaData)
+bool CallWithToken(string method, XmlRpcValue args, XmlRpcValue &out res)
 {
-	array<dictionary> ret;
-	string url = ISDB_URL + "index.php?player=mpc&";
-	int64 size = 0;
-	uint64 hash = GetHash(MovieFileName, size);
-	string title = string(MovieMetaData["title"]);
-	string param = "name[0]=" + HostUrlEncode(title) + "&hash[0]=" + formatUInt(hash, "0h", 16) + "&size[0]=" + formatUInt(size, "0h", 16);
-	
-	url = url + param;
-	string text = HostUrlGetString(url, "MPC-HC");
-	if (!text.empty())
-	{
-		string ticket = "";
-		string movie = "";
-		string subtitle = "";
-		string name = "";
-		string language = "";
-		string iso639_2 = "";
-		string format = "";
-		string discs = "";
-		string disc_no = "";
-		string nick = "";
-		string email = "";
-		array<string> lines = text.split("\n");
-		
-		for (int i = 0, len = lines.size(); i < len; i++)
-		{
-			string line = lines[i];
-			
-			if (!line.empty())
-			{
-				int s = line.find("=");
-				
-				if (s > 0)
-				{
-					string key = line.substr(0, s);
-					string value = line.substr(s + 1);
-				
-					if (key == "ticket") ticket = value;
-					else if (key == "movie")
-					{
-						array<string> movies = value.split("|");
-						
-						for (int j = 0, len = movies.size(); j < len; j++)
-						{
-							string m = movies[j];
-							
-							if (!m.empty())
-							{
-								if (movie.empty()) movie = m;
-								else movie = movie + " ," + m;
-							}
-						}
-					}
-					else if (key == "subtitle") subtitle = value;
-					else if (key == "name") name = value;
-					else if (key == "discs") discs = value;
-					else if (key == "disc_no") disc_no = value;
-					else if (key == "format") format = value;
-					else if (key == "iso639_2") iso639_2 = value;
-					else if (key == "language") language = value;
-					else if (key == "nick") nick = value;
-					else if (key == "email") email = value;
-				}
-				
-				bool IsAdd = false;
-				if (line == "endsubtitle") IsAdd = true;
-				else if (line == "endmovie") IsAdd = true;
-				else if (line == "end")
-				{
-					IsAdd = true;
-					break;
-				}
-				if (IsAdd && !subtitle.empty() && !movie.empty())
-				{
-					dictionary item;					
-					string id = "id=" + subtitle + "&ticket=";
-				
-//					id = id + ticket;
-					item["id"] = id;
-					item["title"] = movie;
-					if (!name.empty()) item["fileName"] = name;
-					if (!format.empty()) item["format"] = format;
-					if (!language.empty()) item["language"] = language;
-					if (!iso639_2.empty()) item["lang"] = iso639_2;
-					if (!discs.empty() && !disc_no.empty()) item["disc"] = disc_no + "/" + discs;
-					if (!nick.empty()) item["nick"] = nick;
-					if (!email.empty()) item["email"] = email;
-								
-					subtitle = "";
-					name = "";
-					language = "";
-					iso639_2 = "";
-					disc_no = "";
-					discs = "";
-					nick = "";
-					email = "";
-					
-					ret.insertLast(item);
-				}
-			}
-		}
-	}
-	
-	return ret;
-}
-
-string OldSubtitleDownload(string id)
-{
-	string url = ISDB_URL + "dl.php?" + id;
-	string text = HostUrlGetString(url, "MPC-HC");
-	
-	return text;
-}
-
-array<dictionary> NewSubtitleSearch(string MovieFileName, dictionary MovieMetaData)
-{
-	array<dictionary> ret;
-	int64 size = 0;
-	uint64 hash = GetHash(MovieFileName, size);
-	string title = string(MovieMetaData["title"]);
 	XmlRpcClient xmlrpc(RPC_URL);
-	XmlRpcValue args, res;
-	
-	args[0] = Token;
-	args[1][0]["sublanguageid"] = "all";
-	if (hash > 0) args[1][0]["moviehash"] = formatUInt(hash, "0h", 16);
-	if (size > 0) args[1][0]["moviebytesize"] = formatInt(size);
-	if (hash <= 0 && size <= 0 && !title.empty()) args[1][0]["query"] = title;
-	args[2]["limit"] = 500;
-    if (xmlrpc.execute("SearchSubtitles", args, res) && res.isObject())
+	for (int attempt = 0; attempt < 2; attempt++)
 	{
+		if (Token.empty()) ServerLogin("", "");
+		if (Token.empty()) return false;
+
+		args[0] = Token;
+		if (!xmlrpc.execute(method, args, res) || !res.isObject()) return false;
+
+		XmlRpcValue status = res["status"];
+		if (!status.isString() || status.asString().find("200") == 0) return true;
+		if (!AnonymousSession || status.asString().find("401") != 0) return false;
+
+		Token = "";
+	}
+	return false;
+}
+
+array<dictionary> SubtitleSearch(string MovieFileName, dictionary MovieMetaData)
+{
+	array<dictionary> ret;
+	int64 size = 0;
+	uint64 hash = GetHash(MovieFileName, size);
+	string query = string(MovieMetaData["fileName"]);
+	if (!query.empty())
+	{
+		string extension = string(MovieMetaData["fileExtension"]);
+		if (!extension.empty()) query += "." + extension;
+	}
+	else query = string(MovieMetaData["title"]);
+
+	XmlRpcValue args, res;
+	int queryIndex = 0;
+	if (hash > 0 && size > 0)
+	{
+		args[1][queryIndex]["sublanguageid"] = "all";
+		args[1][queryIndex]["moviehash"] = formatUInt(hash, "0h", 16);
+		args[1][queryIndex]["moviebytesize"] = formatInt(size);
+		queryIndex++;
+	}
+	if (!query.empty())
+	{
+		args[1][queryIndex]["sublanguageid"] = "all";
+		args[1][queryIndex]["query"] = query;
+		queryIndex++;
+	}
+	if (queryIndex == 0) return ret;
+
+	args[2]["limit"] = 500;
+	if (CallWithToken("SearchSubtitles", args, res))
+	{
+		dictionary seen;
 		XmlRpcValue data = res["data"];
 
 		if (data.isArray())
@@ -201,12 +123,18 @@ array<dictionary> NewSubtitleSearch(string MovieFileName, dictionary MovieMetaDa
 				
 					if (MovieName.canString() && IDSubtitleFile.canString())
 					{
+						string id = IDSubtitleFile.asString();
+						if (id.empty() || seen.exists(id)) continue;
+						seen[id] = true;
+
 						dictionary item;
-					
+						XmlRpcValue matchedBy = v["MatchedBy"];
+						if (matchedBy.isString() && matchedBy.asString() == "moviehash") item["exactMatch"] = "true";
+
 						XmlRpcValue MovieYear = v["MovieYear"];
 						if (MovieYear.canString()) item["year"] = MovieYear.asString();
 					
-						item["id"] = IDSubtitleFile.asString();
+						item["id"] = id;
 						item["title"] = MovieName.asString();
 					
 						XmlRpcValue SubFileName = v["SubFileName"];
@@ -257,18 +185,17 @@ array<dictionary> NewSubtitleSearch(string MovieFileName, dictionary MovieMetaDa
 	return ret;
 }
 
-string NewSubtitleDownload(string id)
+string SubtitleDownload(string id)
 {
-	XmlRpcClient xmlrpc(RPC_URL);
-	XmlRpcValue args, res;
+	if (id.empty()) return "";
 
-	args[0] = Token;
+	XmlRpcValue args, res;
 	args[1][0] = id;
-    if (xmlrpc.execute("DownloadSubtitles", args, res) && res.isObject())
+	if (CallWithToken("DownloadSubtitles", args, res))
 	{
 		XmlRpcValue data = res["data"];
-		
-		if (data.isArray())
+
+		if (data.isArray() && data.size() > 0)
 		{
 			XmlRpcValue sub = data[0];		
 			
@@ -349,22 +276,7 @@ string GetLoginDesc()
 
 string ServerCheck(string User, string Pass)
 {
-//	new
-	string result = ServerLogin(User, Pass);
-	if (!result.empty() && !Token.empty()) return result;
-
-// old
-	string url = ISDB_URL + "test.php";
-	string text = HostUrlGetString(url);
-	string ret = "200 OK";
-	if (text != "ISDb v1")
-	{
-		int s = text.find("ISDb v");
-		
-		if (s == 0) ret = "Invalid version";
-		else ret = text;
-	}
-	return ret;
+	return ServerLogin(User, Pass);
 }
 
 string ServerLogin(string User, string Pass)
@@ -386,6 +298,7 @@ string ServerLogin(string User, string Pass)
 		{
 			ServerLogout();
 			Token = token.asString();
+			AnonymousSession = User.empty();
 		}
 		if (status.canString()) return status.asString();
 	}
@@ -403,6 +316,7 @@ void ServerLogout()
 		xmlrpc.execute("LogOut", args, res);
 		Token = "";
 	}
+	AnonymousSession = false;
 }
 
 string SubtitleWebSearch(string MovieFileName, dictionary MovieMetaData)
@@ -416,18 +330,6 @@ string SubtitleWebSearch(string MovieFileName, dictionary MovieMetaData)
 	return url + param;
 }
 
-array<dictionary> SubtitleSearch(string MovieFileName, dictionary MovieMetaData)
-{
-	if (Token.empty()) return OldSubtitleSearch(MovieFileName, MovieMetaData);
-	return NewSubtitleSearch(MovieFileName, MovieMetaData);
-}
-
-string SubtitleDownload(string id)
-{
-	if (Token.empty()) return OldSubtitleDownload(id);
-	return NewSubtitleDownload(id);
-}
-
 string GetUploadFormat()
 {
 	return "srt";
@@ -436,7 +338,7 @@ string GetUploadFormat()
 
 string SubtitleUpload(string MovieFileName, dictionary MovieMetaData, string SubtitleName, string SubtitleContent)
 {
-	if (!Token.empty())
+	if (!Token.empty() && !AnonymousSession)
 	{
 		int64 size = 0;
 		uint64 hash = GetHash(MovieFileName, size);
