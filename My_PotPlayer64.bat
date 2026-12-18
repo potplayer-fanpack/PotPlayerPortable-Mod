@@ -1,8 +1,8 @@
 @echo off
 setlocal enabledelayedexpansion
 
-:: Dev/Public
-set SOURCE=Dev
+:: Beta/Public
+set SOURCE=Beta
 
 set WORKDIR=%~dp0
 set TEMPDIR=%WORKDIR%temp
@@ -13,7 +13,7 @@ if not exist %TEMPDIR% (md %TEMPDIR%)
 
 echo "Downloading PotPlayerSetup64.exe"
 if exist %WORKDIR%PotPlayerSetup64.exe (del /q /s /f %WORKDIR%PotPlayerSetup64.exe)
-if "%SOURCE%"=="Dev" (%BINDIR%\wget.exe https://t1.kakaocdn.net/potplayer/beta/PotPlayerSetup64.exe)
+if "%SOURCE%"=="Beta" (%BINDIR%\wget.exe https://t1.kakaocdn.net/potplayer/beta/PotPlayerSetup64.exe)
 if "%SOURCE%"=="Public" (%BINDIR%\wget.exe https://t1.kakaocdn.net/potplayer/PotPlayer/Version/261021/PotPlayerSetup64.exe)
 
 echo "Downloading OpenCodecSetup64.exe"

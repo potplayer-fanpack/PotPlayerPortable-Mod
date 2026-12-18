@@ -2,7 +2,7 @@
 Version History of the PotPlayer
 
 ----------------------------------------------------------
-[261203]
+[261218]
 ----------------------------------------------------------
 * DXVA is now enabled by default
 * Added GPU frame doubler (FSR3, NVIDIA VFG and RIFE support)
@@ -14,6 +14,7 @@ Version History of the PotPlayer
 + Added target frame rate (monitor refresh rate matching) and usage condition settings to the frame doubler
 + Added metadata peak based (BT.2390) HDR tone mapping
 + Added FTPS protocol support
++ Added the Cohere Transcribe 2.0 model to subtitle generation
 
 - D3D11 VSR now also works with 10-bit output
 - Fixed HLG videos being displayed about 10% too dark

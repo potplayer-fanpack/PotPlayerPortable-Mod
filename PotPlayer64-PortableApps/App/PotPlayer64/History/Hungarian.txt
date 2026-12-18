@@ -2,7 +2,7 @@
 PotPlayer verzióelőzmények
 
 ----------------------------------------------------------
-[261203]
+[261218]
 ----------------------------------------------------------
 * A DXVA mostantól alapértelmezetten engedélyezve van
 * GPU képkockaduplázó hozzáadva (FSR3, NVIDIA VFG és RIFE támogatás)
@@ -14,6 +14,7 @@ PotPlayer verzióelőzmények
 + Cél képkockasebesség (monitor frissítési gyakoriságához igazítás) és használati feltétel beállításai hozzáadva a képkockaduplázóhoz
 + Metaadat-csúcsérték alapú (BT.2390) HDR tónusleképezés hozzáadva
 + FTPS protokoll támogatása hozzáadva
++ Cohere Transcribe 2.0 modell hozzáadva a feliratgeneráláshoz
 
 - A D3D11 VSR most már 10 bites kimenettel is működik
 - Javítva a HLG videók körülbelül 10%-kal túl sötét megjelenítése
