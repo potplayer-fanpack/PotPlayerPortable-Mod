@@ -2,13 +2,12 @@
 Version History of the PotPlayer
 
 ----------------------------------------------------------
-[261218]
+[261224]
 ----------------------------------------------------------
 * DXVA is now enabled by default
 * Added GPU frame doubler (FSR3, NVIDIA VFG and RIFE support)
 
 + Added Franky Renderer
-  (https://github.com/mryx007/FrankyRenderer)
 + Added 16-bit option to the video output buffer format
 + Added interpolation strength and scene change detection settings to the CPU frame doubler
 + Added target frame rate (monitor refresh rate matching) and usage condition settings to the frame doubler

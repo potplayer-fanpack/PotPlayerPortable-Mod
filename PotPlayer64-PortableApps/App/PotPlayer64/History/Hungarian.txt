@@ -2,13 +2,12 @@
 PotPlayer verzióelőzmények
 
 ----------------------------------------------------------
-[261218]
+[261224]
 ----------------------------------------------------------
 * A DXVA mostantól alapértelmezetten engedélyezve van
 * GPU képkockaduplázó hozzáadva (FSR3, NVIDIA VFG és RIFE támogatás)
 
 + Franky megjelenítő hozzáadva
-  (https://github.com/mryx007/FrankyRenderer)
 + 16 bites opció hozzáadva a videókimeneti puffer formátumához
 + Interpoláció erőssége és jelenetváltás-érzékelés beállításai hozzáadva a CPU képkockaduplázóhoz
 + Cél képkockasebesség (monitor frissítési gyakoriságához igazítás) és használati feltétel beállításai hozzáadva a képkockaduplázóhoz

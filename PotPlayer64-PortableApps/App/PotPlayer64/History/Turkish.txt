@@ -2,13 +2,12 @@
 PotPlayer'ın Versiyon Geçmişi
 
 ----------------------------------------------------------
-[261218]
+[261224]
 ----------------------------------------------------------
 * DXVA artık varsayılan olarak etkin
 * GPU kare ikiye katlama özelliği eklendi (FSR3, NVIDIA VFG, RIFE desteği)
 
 + Franky Renderer eklendi
-  (https://github.com/mryx007/FrankyRenderer)
 + Video çıkış arabelleği biçimine 16 bit seçeneği eklendi
 + CPU kare ikiye katlamaya enterpolasyon gücü ve sahne değişimi algılama ayarları eklendi
 + Kare ikiye katlamaya hedef kare hızı (monitör yenileme hızına uyum) ve kullanım koşulu ayarları eklendi
